@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Biker Tracking Dashboard</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #000;
+            color: white;
+            overflow-y: scroll;
+            height: 100vh;
+        }
+        .container {
+            position: relative;
+            width: 100vw;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            padding-bottom: 20px;
+        }
+        .upload-box {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(6, 17, 97, 0.7);
+            color: rgba(10, 61, 129, 0.295);
+            text-align: center;
+            z-index: 2;
+            margin-bottom: 20px;
+        }
+        input[type="file"] {
+            margin-bottom: 12px;
+            padding: 8px;
+            background: #222;
+            border: none;
+            color: #0f0;
+            border-radius: 4px;
+            outline: none;
+        }
+        button {
+            background-color: #0f0;
+            color: #000;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background-color 0.3s;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0b0;
+        }
+        p {
+            margin: 4px 0;
+            font-size: 16px;
+            color: #0f0;
+        }
+        strong {
+            color: #ff0;
+        }
+        hr {
+            border: 1px solid #0f0;
+            margin: 10px 0;
+        }
+        .video-container {
+            position: relative;
+            width: 80%;
+            max-width: 800px;
+            margin-top: 20px;
+        }
+        video {
+            width: 100%;
+            border-radius: 8px;
+            border: 2px solid #0f0;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="upload-box">
+            <h2>Biker Analysis</h2>
+            <input type="file" id="file-input" accept="video/*" onchange="updateFileStatus()" />
+            <button onclick="analyzeFile()">Analyze</button>
+            <button onclick="startVideo()">Play</button>
+            <button onclick="pauseVideo()">Pause</button>
+            <button onclick="stopVideo()">Stop</button>
+            <p id="status">No file selected</p>
+            <div id="results"></div>
+        </div>
+
+        <div class="video-container">
+            <video id="video" controls></video>
+            <canvas id="overlay"></canvas>
+        </div>
+    </div>
+
+    <script>
+        function lerp(start, end, amt) {
+            return (1 - amt) * start + amt * end;
+        }
+
+        function updateFileStatus() {
+            const fileInput = document.getElementById('file-input');
+            const status = document.getElementById('status');
+            if (fileInput.files.length > 0) {
+                status.innerText = 'File chosen: ' + fileInput.files[0].name;
+            } else {
+                status.innerText = 'No file selected';
+            }
+        }
+
+        async function analyzeFile() {
+            const fileInput = document.getElementById('file-input');
+            const status = document.getElementById('status');
+            const resultsContainer = document.getElementById('results');
+            const video = document.getElementById('video');
+            const overlay = document.getElementById('overlay');
+            const ctx = overlay.getContext('2d');
+
+            if (fileInput.files.length === 0) {
+                status.innerText = 'Please select a file first';
+                return;
+            }
+
+            const file = fileInput.files[0];
+            video.src = URL.createObjectURL(file);
+            video.load();
+
+            status.innerText = 'Analyzing...';
+            resultsContainer.innerHTML = '';
+
+            setTimeout(() => {
+                const fakeResults = [
+                    { label: 'Biker', tilt_angle: 28, speed: 120, throttle: 60, acceleration: 3.2, accuracy: 92, x: 0, y: 0.5, width: 0.25, height: 0.4 },
+                    { label: 'Bike', tilt_angle: 30, speed: 125, throttle: 58, acceleration: 3.4, accuracy: 90, x: 0.1, y: 0.55, width: 0.2, height: 0.35 }
+                ];
+
+                let output = `<h3>Analysis Results:</h3>`;
+                fakeResults.forEach(stat => {
+                    output += `
+                        <p>${stat.label}: Tilt: ${stat.tilt_angle}°, Speed: ${stat.speed} km/h, Throttle: ${stat.throttle}%, Acceleration: ${stat.acceleration} m/s², Accuracy: ${stat.accuracy}%</p>
+                        <p><strong>Recommended Tilt:</strong> ${stat.tilt_angle}°</p>
+                        <p><strong>Recommended Acceleration:</strong> ${stat.acceleration} m/s²</p>
+                        <hr>
+                    `;
+                });
+                resultsContainer.innerHTML = output;
+
+                video.addEventListener('play', () => {
+                    overlay.width = video.videoWidth;
+                    overlay.height = video.videoHeight;
+
+                    function drawOverlay() {
+                        if (!video.paused && !video.ended) {
+                            ctx.clearRect(0, 0, overlay.width, overlay.height);
+                            fakeResults.forEach(stat => {
+                                stat.x = lerp(stat.x, stat.x + 0.002, 0.1);
+                                if (stat.x > 1) stat.x = 0;
+                                ctx.strokeStyle = stat.label === 'Biker' ? 'red' : 'blue';
+                                ctx.lineWidth = 2;
+                                ctx.strokeRect(stat.x * overlay.width, stat.y * overlay.height, stat.width * overlay.width, stat.height * overlay.height);
+                            });
+                            requestAnimationFrame(drawOverlay);
+                        }
+                    }
+                    drawOverlay();
+                });
+                video.play();
+                status.innerText = 'Analysis Complete';
+            }, 5000);
+        }
+
+        function startVideo() { document.getElementById('video').play(); }
+        function pauseVideo() { document.getElementById('video').pause(); }
+        function stopVideo() { document.getElementById('video').pause(); document.getElementById('video').currentTime = 0; }
+    </script>
+</body>
+</html> 
